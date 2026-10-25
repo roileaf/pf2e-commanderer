@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.3.2
+
 - Commander owners now own their banner, so they can apply damage or lower its HP themselves without the GM targeting it. GMs who want banner HP to stay GM-only can turn off the new "Players can edit banner HP" world setting. Existing banners follow the setting when the GM loads the world or changes it.
 
 ## 1.3.1
