@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Commander owners now own their banner, so they can apply damage or lower its HP themselves without the GM targeting it. GMs who want banner HP to stay GM-only can turn off the new "Players can edit banner HP" world setting. Existing banners follow the setting when the GM loads the world or changes it.
+
 ## 1.3.1
 
 - Moving or selecting tokens no longer slows down big scenes. The banner overlay used to rebuild itself and check every token on every frame of any move or pan, even with no banners on the scene. Planted-banner effects and passive feats also rescanned every actor's items whenever any token changed. They now only do this work when a banner, a planted banner, or a position-based effect could actually be affected.

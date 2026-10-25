@@ -5,7 +5,7 @@ import { registerSocket } from "./foundry/socket.js";
 import { registerPlantedBannerEffects } from "./foundry/banner-effects.js";
 import { registerPlantBannerTempHp } from "./foundry/plant-banner-temp-hp.js";
 import { registerBannerInteractions } from "./foundry/banner.js";
-import { registerBannerObjects } from "./foundry/banner-object.js";
+import { registerBannerObjects, registerBannerOwnershipSetting, syncBannerOwnership } from "./foundry/banner-object.js";
 import { registerClaimTheFieldDamage } from "./foundry/claim-the-field.js";
 import { registerBannerSaveRule, upgradeBannerSaves } from "./foundry/banner-saves.js";
 import { registerBannerRecipientGuard } from "./foundry/banner-recipient-guard.js";
@@ -24,6 +24,7 @@ registerCommanderTokenHud(() => engine);
 registerBannerOverlay();
 activateChatCards(engine);
 registerFeatChatActions();
+Hooks.once("init", registerBannerOwnershipSetting);
 Hooks.once("setup", registerBannerSaveRule);
 
 Hooks.once("ready", () => {
@@ -35,6 +36,7 @@ Hooks.once("ready", () => {
   registerBannerObjects();
   registerClaimTheFieldDamage();
   void upgradeBannerSaves();
+  void syncBannerOwnership();
   registerBannerRecipientGuard();
   registerBannerRecovery();
   registerPlantedBannerEffects();

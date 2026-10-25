@@ -5,6 +5,7 @@ import { formFromDialogSubmit } from "./dialog.js";
 import { bannerSaveItemSource, ensureBannerSaves } from "./banner-saves.js";
 
 const OBJECT_FLAG = "bannerObject";
+const PLAYER_HP_SETTING = "playersEditBannerHp";
 const BANNER_IMAGE = `modules/${FLAG_SCOPE}/assets/banner.svg`;
 let registered = false;
 let chain = Promise.resolve();
@@ -28,11 +29,53 @@ export function bannerObjectActor(placement, commander = null) {
     ?? null;
 }
 
+export function registerBannerOwnershipSetting() {
+  game.settings.register(FLAG_SCOPE, PLAYER_HP_SETTING, {
+    name: "Players can edit banner HP",
+    hint: "Commander owners own their banner, so they can apply damage or lower its HP themselves. Disable to give them view-only access and keep banner HP GM-only.",
+    scope: "world", config: true, type: Boolean, default: true,
+    onChange: () => void syncBannerOwnership(),
+  });
+}
+
+function playersEditBannerHp() {
+  try { return globalThis.game?.settings?.get?.(FLAG_SCOPE, PLAYER_HP_SETTING) ?? true; }
+  catch { return true; }
+}
+
+// Commander owners get Owner (HP editable) or Observer (GM-only HP) on the banner.
+export function bannerObjectOwnership(commander) {
+  const level = playersEditBannerHp() ? 3 : 2;
+  return { default: commander.ownership?.default >= 3 ? level : 0, ...Object.fromEntries(Object.entries(commander.ownership ?? {})
+    .filter(([id, owned]) => id !== "default" && owned >= 3).map(([id]) => [id, level])) };
+}
+
+function ownershipChanges(actor, commander) {
+  const changes = {};
+  for (const [id, level] of Object.entries(bannerObjectOwnership(commander))) {
+    if (Number(actor.ownership?.[id] ?? 0) !== level) changes[`ownership.${id}`] = level;
+  }
+  return changes;
+}
+
+// Applies the HP setting to existing banners, including ones made before it existed.
+export async function syncBannerOwnership() {
+  if (!game.user.isGM || (game.users.activeGM && game.users.activeGM.id !== game.user.id)) return;
+  for (const actor of game.actors) {
+    const origin = actor.getFlag?.(FLAG_SCOPE, OBJECT_FLAG);
+    const commander = origin && globalThis.fromUuidSync?.(origin.commanderUuid);
+    if (!commander) continue;
+    const changes = ownershipChanges(actor, commander);
+    if (!Object.keys(changes).length) continue;
+    try { await actor.update(changes); }
+    catch (error) { console.error(`${FLAG_SCOPE} | Could not update banner ownership for ${actor.name}`, error); }
+  }
+}
+
 export function bannerObjectSource(commander, stats) {
   return {
     name: `${commander.name}'s Banner`, type: "hazard", img: BANNER_IMAGE,
-    ownership: { default: commander.ownership?.default >= 3 ? 2 : 0, ...Object.fromEntries(Object.entries(commander.ownership ?? {})
-      .filter(([id, level]) => id !== "default" && level >= 3).map(([id]) => [id, 2])) },
+    ownership: bannerObjectOwnership(commander),
     flags: { [FLAG_SCOPE]: { [OBJECT_FLAG]: { commanderUuid: commander.uuid } } },
     system: {
       details: { level: { value: 0 }, isComplex: false,
@@ -63,7 +106,7 @@ export async function createBannerObject(commander, scene, placement) {
   }
   if (actor) {
     await ensureBannerSaves(actor);
-    await actor.update({ "system.attributes.hardness": stats.hardness + stats.bonus,
+    await actor.update({ ...ownershipChanges(actor, commander), "system.attributes.hardness": stats.hardness + stats.bonus,
       "system.attributes.ac.value": stats.ac, "system.attributes.hp.max": stats.hp,
       "system.attributes.hp.value": Math.min(actor.system.attributes.hp.value, stats.hp) });
   } else actor = await Actor.implementation.create(bannerObjectSource(commander, stats));

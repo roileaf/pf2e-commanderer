@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { bannerObjectStats } from "../scripts/domain/banner-object.js";
-import { bannerObjectSource, createBannerObject, destroyBannerObject, registerBannerObjects } from "../scripts/foundry/banner-object.js";
+import { bannerObjectSource, createBannerObject, destroyBannerObject, registerBannerObjects, syncBannerOwnership } from "../scripts/foundry/banner-object.js";
 import { bannerBeneficiaries, frightenBannerBeneficiaries } from "../scripts/foundry/banner-loss.js";
 import { closestBannerCorner, pickBannerCorner } from "../scripts/canvas/banner-picker.js";
 import { removePlantedBannerAsEnemy } from "../scripts/foundry/banner.js";
@@ -15,6 +15,7 @@ globalThis.PIXI = undefined;
 globalThis.Hooks = undefined;
 globalThis.document = undefined;
 globalThis.ui = undefined;
+globalThis.fromUuidSync = undefined;
 const commander = { id: "commander", uuid: "Actor.commander", name: "Commander", level: 5,
   system: { abilities: { int: { mod: 3 } } } };
 
@@ -53,6 +54,44 @@ test("banner is a native hazard with HP, Hardness and rollable saves for automat
   assert.equal(source.system.attributes.hp.max, 12);
   for (const save of ["fortitude", "reflex", "will"]) assert.equal(source.system.saves[save].value, 0);
   assert.equal(source.prototypeToken.actorLink, true);
+});
+
+test("commander owners own the banner so they can adjust its HP without GM targeting", async (t) => {
+  const owned = { ...commander, ownership: { default: 0, player: 3, viewer: 2 } };
+  assert.deepEqual(bannerObjectSource(owned, bannerObjectStats(owned)).ownership, { default: 0, player: 3 });
+  const shared = { ...commander, ownership: { default: 3 } };
+  assert.deepEqual(bannerObjectSource(shared, bannerObjectStats(shared)).ownership, { default: 3 });
+  let changes;
+  const actor = { id: "banner", system: { attributes: { hp: { value: 9, max: 12 } } },
+    getFlag: () => ({ commanderUuid: commander.uuid }), items: [{ type: "action" }],
+    update: async (update) => { changes = update; },
+    getTokenDocument: async (source) => ({ toObject: () => source }) };
+  t.mock.property(globalThis, "game", { actors: { find: () => actor }, scenes: [] });
+  const scene = { grid: { size: 100 }, createEmbeddedDocuments: async () => [{ id: "token" }] };
+  await createBannerObject(owned, scene, { x: 0, y: 0 });
+  assert.equal(changes["ownership.player"], 3, "existing observer-only banners are upgraded on replant");
+});
+
+test("GM-only banner HP setting keeps commander owners at Observer and syncs existing banners", async (t) => {
+  const owned = { ...commander, ownership: { default: 0, player: 3 } };
+  let enabled = false;
+  let changes;
+  const banner = { name: "Banner", ownership: { default: 0, player: 3 }, getFlag: () => ({ commanderUuid: owned.uuid }),
+    update: async (update) => { changes = update; } };
+  t.mock.property(globalThis, "game", { settings: { get: () => enabled }, actors: [banner],
+    user: { id: "gm", isGM: true }, users: { activeGM: { id: "gm" } } });
+  t.mock.property(globalThis, "fromUuidSync", (uuid) => uuid === owned.uuid ? owned : null);
+  assert.deepEqual(bannerObjectSource(owned, bannerObjectStats(owned)).ownership, { default: 0, player: 2 });
+  await syncBannerOwnership();
+  assert.deepEqual(changes, { "ownership.player": 2 });
+  enabled = true;
+  banner.ownership.player = 2;
+  await syncBannerOwnership();
+  assert.deepEqual(changes, { "ownership.player": 3 });
+  changes = null;
+  banner.ownership.player = 3;
+  await syncBannerOwnership();
+  assert.equal(changes, null, "matching ownership is left alone");
 });
 
 test("frightened snapshots only this banner's current beneficiaries, deduplicates tokens, preserves conditions", async (t) => {
