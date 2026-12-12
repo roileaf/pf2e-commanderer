@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.3.3
+
 - Tactic responses now work with Sundry's reaction tracker. Answering a reaction tactic marks the squadmate's reaction as used, even when the response makes no attack roll. A **Drilled** response no longer gets a Reaction Used mark, since Drilled Reactions doesn't spend the squadmate's reaction.
 
 ## 1.3.2
