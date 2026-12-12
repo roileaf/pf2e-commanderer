@@ -27,6 +27,7 @@ High-automation support for Pathfinder Second Edition's **Commander** class. Com
 - Native PF2e actions, Strikes, saves, conditions, effects, healing, and targeting where supported.
 - Clear player, Commander-owner, and GM manual overrides.
 - Optional [PF2e Dailies](https://foundryvtt.com/packages/pf2e-dailies) preparation integration.
+- Optional [Sundry](https://foundryvtt.com/packages/sundry) reaction tracking: a reaction response marks the squadmate's reaction as used, while a **Drilled** response leaves it unspent.
 
 ## Requirements
 
@@ -35,6 +36,7 @@ High-automation support for Pathfinder Second Edition's **Commander** class. Com
 | Foundry Virtual Tabletop | 14 |
 | Pathfinder Second Edition | 8.4.0 or newer |
 | PF2e Dailies | Optional |
+| Sundry | Optional |
 
 ## Installation
 

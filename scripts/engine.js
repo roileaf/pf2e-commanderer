@@ -21,6 +21,7 @@ import { registerOperation, requestOperation } from "./foundry/socket.js";
 import { INVOCATION_CARD_VERSION, invocationViewModel } from "./ui/invocation-view-model.js";
 import { ACTIVE_FEATS, drilledReactionLimit } from "./domain/feat-rules.js";
 import { requestCommanderFeat } from "./foundry/feats.js";
+import { beginSundryResponse, endSundryResponse } from "./foundry/sundry.js";
 
 const TEMPLATE = `modules/${MODULE_ID}/templates/invocation.hbs`;
 const operationLocks = new Set();
@@ -437,7 +438,9 @@ export class CommanderEngine {
     }
     await requestOperation("reserve-response", { messageId, participantIndex, useDrilledReaction }, { authorityUserId: invocation.authorityUserId });
     let completed = false;
+    let sundry = false;
     try {
+    sundry = await beginSundryResponse(actor);
     let result;
     if (manual) {
       const confirmed = await confirmOverride({
@@ -475,11 +478,18 @@ export class CommanderEngine {
         useDrilledReaction,
       }, { authorityUserId: invocation.authorityUserId });
       completed = true;
+      if (sundry) {
+        sundry = false;
+        await endSundryResponse(actor, {
+          spentReaction: invocation.response.reaction === true && !useDrilledReaction && !participant.commander,
+        });
+      }
       return recorded;
     } catch (error) {
       throw error;
     }
     } finally {
+      if (sundry) await endSundryResponse(actor);
       await requestOperation("release-response", { messageId, participantIndex, completed }, { authorityUserId: invocation.authorityUserId });
     }
   }

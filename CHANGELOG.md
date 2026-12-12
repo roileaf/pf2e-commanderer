@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Tactic responses now work with Sundry's reaction tracker. Answering a reaction tactic marks the squadmate's reaction as used, even when the response makes no attack roll. A **Drilled** response no longer gets a Reaction Used mark, since Drilled Reactions doesn't spend the squadmate's reaction.
+
 ## 1.3.2
 
 - Commander owners now own their banner, so they can apply damage or lower its HP themselves without the GM targeting it. GMs who want banner HP to stay GM-only can turn off the new "Players can edit banner HP" world setting. Existing banners follow the setting when the GM loads the world or changes it.

@@ -17,6 +17,7 @@ import { registerFeatWorkflows } from "./foundry/feats.js";
 import { registerPassiveFeats } from "./foundry/passive-feats.js";
 import { registerGuidedTactics } from "./foundry/guided-tactics.js";
 import { registerFeatChatActions } from "./ui/feat-chat.js";
+import { registerSundryReactions } from "./foundry/sundry.js";
 
 const engine = new CommanderEngine();
 
@@ -39,6 +40,7 @@ Hooks.once("ready", () => {
   void syncBannerOwnership();
   registerBannerRecipientGuard();
   registerBannerRecovery();
+  registerSundryReactions();
   registerPlantedBannerEffects();
   registerPlantBannerTempHp();
   registerCommanderPanelLiveUpdates();
