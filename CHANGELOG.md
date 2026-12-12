@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.3.5
+
 - Plant Banner's temporary HP now reaches only allies inside its 30-foot burst, measured on the grid the PF2e way (diagonals alternate 5 and 10 feet). Before, allies diagonally out to about 40 feet, or one square past 30 feet in a straight line, could still get it. The planted banner's other benefits keep their 40-foot range.
 
 ## 1.3.4
