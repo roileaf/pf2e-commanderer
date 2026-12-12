@@ -10,6 +10,7 @@ export const fullCases = [
   { name: 'banner-rules-chat', description: 'Plant rules button posts native rules without PF2e item-use origin.' },
   { name: 'player-plant-retrieve', description: 'Player plants through GM socket authority, sees physical banner, retrieves.' },
   { name: 'gm-plant-retrieve', description: 'GM plants/retrieves; player panel excludes GM override controls.' },
+  { name: 'plant-temp-hp-radius', description: 'Plant Banner temporary HP reaches an ally 25 feet from the banner but not one 35 feet away.' },
   ...extendedCases,
 ];
 assertFeatureCatalog(fullCases);
@@ -97,6 +98,31 @@ export async function executeWorkflow(name, ctx) {
     await action(page, 'retrieveBanner').click();
     await assertState('Both clients restore carried active banner', (a, b) => [a, b].every(s => !s.planted && s.active));
     await action(player, 'toggleBanner').waitFor({ state: 'visible' });
+  } else if (name === 'plant-temp-hp-radius') {
+    // Temp HP is a 30-foot burst; the planted banner's other benefits use 40 feet.
+    for (const [feet, expected] of [[35, false], [25, true]]) {
+      await banner(true);
+      await rpc(gm, 'allyAtBannerDistance', { feet });
+      await placement(player);
+      await action(player, 'plantBannerAtCorner').and(player.locator('[data-corner="nw"]')).click();
+      await assertState('Banner planted', (a, b) => a.planted && b.planted);
+      if (expected) await eventually(`Ally ${feet} feet away gains Plant Banner temporary HP`, async () => (await rpc(gm, 'allyPlantTempHp')).effect);
+      if (!expected) await new Promise(resolve => setTimeout(resolve, 1500));
+      check(`Ally ${feet} feet away ${expected ? 'gains' : 'does not gain'} temporary HP (settled)`, (await rpc(gm, 'allyPlantTempHp')).effect === expected);
+      if (expected) {
+        // Leaving the 30-foot burst: the next turn start must not renew the temporary HP.
+        await rpc(gm, 'allyAtBannerDistance', { feet: 35 });
+        const combatId = await rpc(gm, 'combatFixture', { operation: 'create' });
+        await rpc(gm, 'combatFixture', { operation: 'start', combatId });
+        await rpc(gm, 'combatFixture', { operation: 'nextTurn', combatId });
+        await new Promise(resolve => setTimeout(resolve, 2500));
+        const after = await rpc(gm, 'allyPlantTempHp');
+        check('Ally that left the 30-foot burst is not renewed at turn start', !after.effect && after.temp === 0);
+        await rpc(gm, 'combatFixture', { operation: 'delete', combatId });
+      }
+      await action(player, 'retrieveBanner').click();
+      await assertState('Banner retrieved', (a, b) => !a.planted && !b.planted);
+    }
   } else throw Error(`Unknown workflow: ${name}`);
   await screenshot('finished');
 }

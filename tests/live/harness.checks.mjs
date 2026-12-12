@@ -50,7 +50,7 @@ test('banner damage helper refuses untagged actor even when it references fixtur
 
 test('catalog filters reject typos; smoke and full stay distinct', () => {
   assert.equal(selectCases(fullCases).length, 4);
-  assert.equal(selectCases(fullCases, { full: true }).length, 103);
+  assert.equal(selectCases(fullCases, { full: true }).length, 104);
   assert.equal(selectCases(fullCases, { filter: 'player-plant-retrieve' })[0].name, 'player-plant-retrieve');
   assert.throws(() => selectCases(fullCases, { filter: 'typo' }), /Unknown/);
   assert.throws(() => selectCases([{ name: '../escape' }]));

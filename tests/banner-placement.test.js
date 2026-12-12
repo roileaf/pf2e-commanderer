@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 import {
+  bannerBurstContains,
   bannerCorner,
   bannerRangeToBounds,
   hasPlantBanner,
@@ -192,6 +193,26 @@ test("planted banner range measures from point to creature footprint", () => {
   const banner = { x: 100, y: 100 };
   const tokenBounds = { x: 500, y: 100, width: 100, height: 100 };
   assert.equal(bannerRangeToBounds(banner, tokenBounds, { gridSize: 100, gridDistance: 5 }), 20);
+});
+
+test("Plant Banner burst covers squares within 30 feet by PF2e grid distance", () => {
+  const banner = { x: 1000, y: 1000 };
+  const square = (col, row) => ({ x: 1000 + col * 100, y: 1000 + row * 100, width: 100, height: 100 });
+  const inside = (bounds) => bannerBurstContains(banner, bounds, 30, { gridSize: 100, gridDistance: 5 });
+  // Straight out: squares 1-6 (0-30 ft) are inside, the 7th (30-35 ft) is not.
+  assert.equal(inside(square(5, 0)), true);
+  assert.equal(inside(square(6, 0)), false);
+  assert.equal(inside(square(-6, -1)), true);
+  assert.equal(inside(square(-7, -1)), false);
+  // Diagonals cost 5-10-5: the 4th diagonal square is 30 ft, the 5th is 35 ft.
+  assert.equal(inside(square(3, 3)), true);
+  assert.equal(inside(square(4, 4)), false);
+  assert.equal(inside(square(-4, -4)), true);
+  assert.equal(inside(square(5, 2)), false);
+  assert.equal(inside(square(4, 2)), true);
+  // Large creatures count when any of their squares is inside.
+  assert.equal(inside({ x: 1600, y: 900, width: 200, height: 200 }), false);
+  assert.equal(inside({ x: 1500, y: 900, width: 200, height: 200 }), true);
 });
 
 test("Plant Banner persists a rule-legal corner and Retrieve removes it", async () => {

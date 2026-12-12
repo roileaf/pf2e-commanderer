@@ -20,7 +20,7 @@ Do not point this suite at a campaign.
 
 ```powershell
 npm run test:live                      # four smoke scenarios
-npm run test:live:full                 # all 103 scenarios, every feat and tactic
+npm run test:live:full                 # all 104 scenarios, every feat and tactic
 npm run test:live:list
 npm run test:live:harness              # runner tests; no Foundry required
 npm run test:live:cleanup              # recover interrupted run
@@ -58,7 +58,7 @@ Never commit credentials or pass them as command arguments.
 
 ## Evidence and coverage
 
-103 scenarios cover all 43 Commander feats and 37 tactics, plus panel/ownership controls, native banner stow/display, squad
+104 scenarios cover all 43 Commander feats and 37 tactics, plus panel/ownership controls, native banner stow/display, squad
 add/remove, preparation, range refresh, rules chat, tactic issue/cancel,
 effect/manual/declined responses, native Strikes and Drilled Reaction refunds,
 native save resolution and manual handoff, feat cancellation/healing/cooldowns,

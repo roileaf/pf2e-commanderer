@@ -184,6 +184,20 @@ export async function positionFixture(ctx) {
   const token = canvas.scene.tokens.find(t => t.actorId === actor.id);
   await token.update({ x: ctx.x, y: ctx.y ?? 500 }, { animate: false });
 }
+// Put the ally east of the commander's NW corner (the banner point), its nearest edge `feet` away.
+export async function allyAtBannerDistance(ctx) {
+  guard(ctx, true);
+  const commander = canvas.scene.tokens.find(t => t.actorId === actorFor(ctx).id);
+  const ally = canvas.scene.tokens.find(t => t.actorId === actorFor(ctx, 'ally').id);
+  const x = commander.x + (ctx.feet / canvas.scene.grid.distance) * canvas.grid.size;
+  await ally.update({ x, y: commander.y }, { animate: false });
+  if (ally.x !== x) throw Error('Scene too small for the requested distance');
+}
+export function allyPlantTempHp(ctx) {
+  guard(ctx, true);
+  const ally = actorFor(ctx, 'ally');
+  return { effect: ally.items.some(i => i.getFlag(SCOPE, 'plantBannerTempHpOrigin')), temp: ally.system.attributes.hp.temp };
+}
 export async function damageFixture(ctx) {
   guard(ctx, true);
   const actor = ctx.role === 'banner' ? game.actors.find(a => a.getFlag(SCOPE, 'bannerObject')?.commanderUuid === actorFor(ctx).uuid) : actorFor(ctx, ctx.role);
@@ -203,6 +217,7 @@ export async function combatFixture(ctx) {
   if (combat?.getFlag(SCOPE, 'liveTestRun') !== ctx.runId) throw Error('Combat outside fixture');
   if (ctx.operation === 'start') await combat.startCombat();
   else if (ctx.operation === 'next') await combat.nextRound();
+  else if (ctx.operation === 'nextTurn') await combat.nextTurn();
   else if (ctx.operation === 'delete') await combat.delete();
   else throw Error('Unknown combat operation');
 }

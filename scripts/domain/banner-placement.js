@@ -48,3 +48,22 @@ export function bannerRangeToBounds(point, bounds, { gridSize = 100, gridDistanc
   const pixels = Math.hypot(Number(point?.x) - x, Number(point?.y) - y);
   return pixels * Number(gridDistance) / Number(gridSize);
 }
+
+// A burst from a grid corner covers each square whose cost to enter from that
+// corner (PF2e 5-10-5 diagonals) is within the radius. Straight-line range to the
+// footprint over-reaches diagonally and at the edge, e.g. a 30-foot burst would
+// reach the 7th square out (30-35 ft) or a square four diagonals away.
+export function bannerBurstContains(point, bounds, radius, { gridSize = 100, gridDistance = 5 } = {}) {
+  const px = Number(point?.x);
+  const py = Number(point?.y);
+  const x = Number(bounds?.x);
+  const y = Number(bounds?.y);
+  const size = Number(gridSize);
+  const gap = (value, start, length) => Math.max(0, start - value, value - (start + length)) / size;
+  const squares = (value) => Math.floor(value + 1e-6) + 1;
+  const dx = squares(gap(px, x, Number(bounds?.width)));
+  const dy = squares(gap(py, y, Number(bounds?.height)));
+  const diagonal = Math.min(dx, dy);
+  const cost = (Math.max(dx, dy) - diagonal + diagonal + Math.floor(diagonal / 2)) * Number(gridDistance);
+  return cost <= Number(radius);
+}

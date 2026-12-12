@@ -1,5 +1,5 @@
 import { FLAG_SCOPE, MODULE_ID } from "../constants.js";
-import { bannerRangeToBounds, plantBannerTemporaryHitPoints } from "../domain/banner-placement.js";
+import { bannerBurstContains, plantBannerTemporaryHitPoints } from "../domain/banner-placement.js";
 import { sceneBannerPlacements } from "./banner.js";
 
 const PLANT_BANNER_EFFECT_UUID = "Compendium.pf2e.feat-effects.Item.KsUQjLQO62BY0lk4";
@@ -54,10 +54,10 @@ function tokenIsOtherAlly(commander, token) {
 function tokenInsideTempHpBurst(placement, token, scene) {
   const bounds = token?.document?.mechanicalBounds ?? token?.mechanicalBounds ?? token?.bounds;
   if (!bounds) return false;
-  return bannerRangeToBounds(placement, bounds, {
+  return bannerBurstContains(placement, bounds, TEMP_HP_RADIUS, {
     gridSize: globalThis.canvas?.grid?.size ?? globalThis.canvas?.dimensions?.size ?? 100,
     gridDistance: scene?.grid?.distance ?? globalThis.canvas?.dimensions?.distance ?? 5,
-  }) <= TEMP_HP_RADIUS;
+  });
 }
 
 function tokensForActor(actor) {
