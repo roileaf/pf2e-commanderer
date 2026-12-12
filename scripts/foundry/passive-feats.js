@@ -2,6 +2,7 @@ import { FLAG_SCOPE } from "../constants.js";
 import { armoredBulkRules, bannerRadius, hasFeat } from "../domain/feat-rules.js";
 import { adjacent, effectSource, save, confirm, chat } from "./workflow.js";
 import { activeTokenFor, bannerToggle } from "./runtime.js";
+import { expireOpenings } from "./openings.js";
 
 let pending = false;
 let running = false;
@@ -123,6 +124,7 @@ export function registerPassiveFeats() {
     if (!isGM() || !("turn" in changes || "round" in changes)) return;
     const actor = combat.combatant?.actor;
     if (actor?.getFlag(FLAG_SCOPE, "opening")) await actor.unsetFlag(FLAG_SCOPE, "opening");
+    if (actor) await expireOpenings(actor, allActors());
     for (const creature of allActors()) {
       for (const item of [...creature.items]) {
         const flags = item.getFlag?.(FLAG_SCOPE, "workflow");

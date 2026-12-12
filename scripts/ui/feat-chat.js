@@ -15,7 +15,6 @@ export function featChatActions(message, user) {
   const actions = [];
   const add = (id, label) => actions.push({ actor, id, label });
   if (ACTIVE_FEATS.has(item.slug)) add(item.id, `Use ${item.name}`);
-  if (["guiding-shot", "set-up-strike"].includes(item.slug)) add("opening", "Resolve next attack opening");
   if (item.slug === "banner-twirl") add("twirl-check", "Ranged concealment flat check");
   if (item.slug === "piranha-assault") add("piranha", "Apply guided resistance bypass");
   if (["mountaineering-training", "naval-training", "shadows-in-the-moonlight"].includes(item.slug)) add("training", "Roll prepared training");

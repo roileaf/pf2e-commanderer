@@ -25,45 +25,6 @@ export async function guidedMentalRetry(target, commander, item) {
   return true;
 }
 
-export async function resolveOpening(commander, targets) {
-  const opening = commander.getFlag(FLAG_SCOPE, "opening");
-  if (!opening) throw new Error("No pending attack opening.");
-  if (now() - opening.created > 6 && !game.combat?.started) throw new Error("This opening expired.");
-  const item = await fromUuid(opening.itemUuid);
-  const target = await fromUuid(opening.targetUuid);
-  const [attackerToken] = targeted(targets);
-  const attacker = attackerToken.actor;
-  if (!item || !target?.actor || attacker.uuid === commander.uuid) throw new Error("Choose another creature to use the opening.");
-  if (opening.slug === "set-up-strike" && !attacker.isAllyOf?.(commander)) throw new Error("Set-Up Strike requires an allied attacker.");
-  if (!await confirm(item.name, `Confirm ${attacker.name} makes the next eligible attack against ${target.name}, no eligible attack has intervened, and the commander's next turn has not begun.`)) return false;
-  const predicate = [`target:signature:${target.actor.signature}`];
-  const rules = [];
-  if (opening.slug === "guiding-shot") rules.push({ key: "FlatModifier", selector: "attack-roll", type: "circumstance", value: opening.bonus, predicate });
-  if (opening.damaged && hasFeat(commander, "targeting-strike")) rules.push({ key: "FlatModifier", selector: "attack-damage", damageCategory: "precision",
-    value: commander.abilities?.int?.mod ?? commander.system.abilities.int.mod, predicate });
-  if (opening.damaged && hasFeat(commander, "fortunate-blow")) rules.push({ key: "RollTwice", selector: "attack-roll", keep: "higher", predicate });
-  const created = await effect(attacker, commander, item, { rules, description: "Only the selected next attack. Resolve its damage before closing this workflow." });
-  let offGuard = [];
-  try {
-    if (opening.slug === "set-up-strike") offGuard = await effect(target.actor, commander, item, { rules: [{ key: "FlatModifier", selector: "ac", type: "circumstance", value: -2,
-      predicate: [`origin:signature:${attacker.signature}`] }] });
-    const mode = await select(item.name, "Next attack", [{ value: "strike", label: "Strike" }, { value: "other", label: "Spell or other attack (guided)" }]);
-    if (!mode) return false;
-    if (mode === "strike") {
-      const result = await strike(attacker, item, target);
-      if (!result) return false;
-    } else {
-      attacker.sheet.render({ force: true });
-      if (!await confirm(item.name, `Target ${target.name}, roll the attack from ${attacker.name}'s sheet now, and continue after the roll.`)) return false;
-    }
-    await commander.unsetFlag(FLAG_SCOPE, "opening");
-    await confirm(item.name, "Resolve this attack's damage now, then continue to remove the temporary bonuses. The opening has been consumed even if the attack missed.");
-    return true;
-  } finally {
-    for (const document of [...created, ...offGuard]) if (document.parent?.items?.has(document.id)) await document.delete();
-  }
-}
-
 export async function guidedReaction(actor, item, targets) {
   if (!await confirm(item.name, "Confirm the feat's trigger is occurring now, before the triggering action resolves, and your reaction is available.")) return false;
   if (item.slug === "reactive-strike") {

@@ -10,7 +10,7 @@ function post(slug, workflow) {
 const owner = { id: "owner" };
 
 test("owned feat posts expose direct actions and their guided follow-ups", () => {
-  assert.deepEqual(featChatActions(post("guiding-shot"), owner).map(a => a.id), ["feat", "opening"]);
+  assert.deepEqual(featChatActions(post("guiding-shot"), owner).map(a => a.id), ["feat"]);
   assert.deepEqual(featChatActions(post("banner-twirl"), owner).map(a => a.id), ["feat", "twirl-check"]);
   assert.deepEqual(featChatActions(post("piranha-assault"), owner).map(a => a.id), ["piranha"]);
   assert.deepEqual(featChatActions(post("naval-training"), owner).map(a => a.id), ["training"]);

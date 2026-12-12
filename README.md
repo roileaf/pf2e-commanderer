@@ -126,9 +126,9 @@ Jump to [feats](#feat-automation), [tactics](#tactic-automation), or [shared lim
 | Desperate Resuscitation | Medicine DC 40, daily target immunity, 1 HP, increased wounded, removal of dying/dead, and seven-day recovery penalties on success. | Confirm death eligibility/tool requirements; clear daily resources on the revived actor's sheet. |
 | Drilled Reflexes | Passively raises Drilled Reaction allowance to two; shared reservations prevent overspending and refund cancelled responses. | Choose **Drilled** on the response card. |
 | Efficient Preparation | Passively increases the module's tactic preparation capacity. | Choose prepared tactics; Dailies handles its own preparation UI when installed. |
-| Fortunate Blow | Adds fortune to the selected next-attack opening after confirmed damage. | Start the opening follow-up before the next eligible attack. |
+| Fortunate Blow | After confirmed damage, the opening's next attack rolls twice and keeps the higher result. | Nothing extra: the next attacker's roll includes it automatically. |
 | Glorious Banner | Passively upgrades carried, planted, and applicable companion/mascot aura radii. | Normal banner positioning and eligibility. |
-| Guiding Shot | Native Strike; records a target-specific opening and applies its bonus to a chosen next attack. | Invoke **Resolve next attack opening** and confirm no eligible attack intervened. |
+| Guiding Shot | Native Strike; on a hit, places an opening effect on the target. The next attack against it by anyone but the Commander gets the bonus automatically and uses the opening up. | Attack normally, from a tactic response, the sheet, or a spell. Delete the effect to waive it. |
 | Mercenary Reversal | Will save, stunned/control effects, immunity, and repeat-save follow-up that removes control on success. | Adjudicate allegiance, against-nature commands, tribute, and repeat-save triggers. |
 | Observational Analysis | Passively upgrades Combat Assessment's knowledge follow-up. | Confirm relevant targeting history and resolve knowledge answers. |
 | Officer's Education | Uses native PF2e skill/general-feat choices rather than duplicating grants. | Choose language and verify skill ranks; PF2e 8.5.0's first trained-skill rule needs manual correction. |
@@ -143,12 +143,12 @@ Jump to [feats](#feat-automation), [tactics](#tactic-automation), or [shared lim
 | Rapid Assessment | Initiative prompt and native secret knowledge checks, with limits upgraded by its later feats. | Select observed creatures, skills and DCs; GM supplies answers. |
 | Reactive Interference | Checks adjacency; reports automatic disruption against eligible lower/equal-level enemies or rolls against a higher-level enemy. | Invoke before the reaction resolves; GM stops it if disrupted. The attack-roll branch deals no Strike damage. |
 | Reactive Strike | Native reaction Strike without MAP. | Confirm trigger/reaction availability; apply native damage and disruption consequences. |
-| Set-Up Strike | Native melee Strike; records a target-specific opening and applies off-guard for the selected ally's next attack. | Invoke the opening follow-up before the next eligible attack. |
+| Set-Up Strike | Native Strike; on a hit, places an opening effect on the target that makes it off-guard against the next attack by anyone but the Commander. | Attack normally; the opening is used up by that attack. |
 | Shield Warden | Applies shield Hardness, remaining shield damage and ally HP damage once. | Confirm the trigger/raised shield and enter incoming damage after other reductions; do not apply the original damage again. |
 | Shielded Recovery | Applies AC/Reflex protection after Battle Medicine; removes it when adjacency ends or duration expires. | Perform Battle Medicine's normal check, healing and immunity handling first. |
 | Standard-Bearer's Sacrifice | Enemy Will save, guided attack redirection, and temporary AC bonus with cleanup on critical failure. | Confirm targeting/range and redirect the original attack before resolving it. |
 | Tactical Expansion | Uses native PF2e tactic choices and grants, with tier eligibility. | Make the native folio choices. |
-| Targeting Strike | Adds target-specific precision damage to the selected opening after confirmed damage from Guiding Shot/Set-Up Strike. | Resolve follow-up damage before closing the workflow. |
+| Targeting Strike | After confirmed damage from Guiding Shot/Set-Up Strike, the opening adds precision damage to the next attacker's damage roll. | Roll that attack's damage before anyone else attacks the target. |
 | Unrivaled Analysis | Passively raises Rapid Assessment's check limit to four. | Choose checks and resolve knowledge answers. |
 | Unsteadying Strike | Native melee Strike and maneuver-specific DC penalty effect. | Apply native Strike damage normally. |
 
@@ -198,7 +198,7 @@ Every tactic below also receives the shared order, ownership, response, and comp
 
 ### Shared limits and follow-ups
 
-- Post **Guiding Shot** or **Set-Up Strike**, then use **Resolve next attack opening** before the next eligible attack. Keep the workflow open through that attack's damage so temporary benefits can be cleaned up afterward.
+- **Guiding Shot** and **Set-Up Strike** leave an opening effect on the target. The next attack against it by anyone other than the Commander picks up the benefit and uses the opening, whichever window rolls it. Openings expire when the Commander's next turn starts.
 - Post **Banner Twirl** for its ranged-concealment flat check, **Piranha Assault** for its resistance-bypass calculator, or a prepared training tactic for its Warfare Lore shortcut. Post the affected actor's **Mercenary Reversal effect** for a retry save.
 - Player requests that change other actors require an active GM with Commanderer loaded. That GM completes prompted steps; the requesting player receives the result. Reload all clients after updating.
 - Native character-building support is not duplicated. In PF2e 8.5.0, verify Officer's Education's first trained skill manually, choose its language, and choose Officer's Medical Training's replacement skill when applicable. Companion progression and specialization statistics remain on the companion sheet.

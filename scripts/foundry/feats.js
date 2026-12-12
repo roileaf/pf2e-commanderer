@@ -4,7 +4,8 @@ import { actorLevel, bannerActive, preparedTacticIds, getDailiesApi, dailiesPrep
 import { bannerOrigin, bannerRangeToToken, plantedBanner } from "./banner.js";
 import { registerOperation, requestOperation } from "./socket.js";
 import { action, adjacent, chat, condition, confirm, effect, immune, now, numberInput, owner, save, select, strike, targeted } from "./workflow.js";
-import { guidedReaction, guidedRevival, guidedMentalRetry, guidedCompanion, guidedShieldRecovery, resolveOpening } from "./guided-feats.js";
+import { guidedReaction, guidedRevival, guidedMentalRetry, guidedCompanion, guidedShieldRecovery } from "./guided-feats.js";
+import { createOpening } from "./openings.js";
 import { piranhaDamage } from "./guided-tactics.js";
 
 const locks = new Set();
@@ -46,7 +47,7 @@ export async function executeCommanderFeat(payload, userId) {
   if (!owner(actor, user)) throw new Error("You do not own this commander.");
   if (locks.has(actor.uuid)) throw new Error("Finish the current commander workflow first.");
   const item = actor.items.get(payload.itemId);
-  if (!["training", "opening", "piranha", "mercenary-save", "twirl-check"].includes(payload.itemId) && (!item || !ACTIVE_FEATS.has(item.slug))) throw new Error("This feat is unavailable.");
+  if (!["training", "piranha", "mercenary-save", "twirl-check"].includes(payload.itemId) && (!item || !ACTIVE_FEATS.has(item.slug))) throw new Error("This feat is unavailable.");
   const targets = await Promise.all((payload.targetUuids ?? []).map((uuid) => fromUuid(uuid)));
   if (targets.some((t) => !t?.actor || t.parent?.id !== canvas.scene?.id)) throw new Error("Targets must be on the active scene.");
   locks.add(actor.uuid);
@@ -60,7 +61,6 @@ export async function executeCommanderFeat(payload, userId) {
       await action(actor, slug, { statistic: "warfare-lore" });
       return true;
     }
-    if (payload.itemId === "opening") return await resolveOpening(actor, targets);
     if (payload.itemId === "twirl-check") {
       if (!hasFeat(actor, "banner-twirl")) throw new Error("Commander does not have Banner Twirl.");
       const [defender] = targeted(targets);
@@ -239,9 +239,8 @@ async function attackFeat(actor, item, targets) {
   }
   const damaged = (hasFeat(actor, "targeting-strike") || hasFeat(actor, "fortunate-blow"))
     && await confirm(item.name, "Resolve damage now. Did this Strike actually deal damage after immunity, resistance and other reductions?");
-  await actor.setFlag(FLAG_SCOPE, "opening", { targetUuid: target.uuid, itemUuid: item.uuid, slug: item.slug,
-    bonus: degree === 3 ? 2 : 1, damaged, created: now(), combatId: game.combat?.id, round: game.combat?.round, turn: game.combat?.turn });
-  return "Opening recorded. Use Resolve next attack opening on the feat's posted chat card for the next eligible attack before your next turn.";
+  await createOpening(target.actor, actor, item, { bonus: degree === 3 ? 2 : 1, damaged });
+  return `Opening placed on ${target.name}. The next attack against it by anyone other than ${actor.name}, before ${actor.name}'s next turn, gets the benefit automatically.`;
 }
 
 async function surrender(actor, item, targets) {
