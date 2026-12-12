@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.3.4
+
 - Guiding Shot and Set-Up Strike now leave their opening as an effect on the target. The next attack against it by anyone other than the Commander gets the bonus (or the off-guard) automatically and uses the opening up, whether it comes from a Strike Hard response, the character sheet or a spell. The **Resolve next attack opening** button and its separate Strike window are gone. With Targeting Strike, the opening lasts through that attacker's damage roll. Openings expire when the Commander's next turn starts.
 
 ## 1.3.3
