@@ -54,6 +54,28 @@ export async function featureCheckFixture(ctx) {
     system: { rules: [{ key: 'FlatModifier', selector: ctx.selector, type: 'untyped', value: ctx.selector === 'ac' ? -40 : 50 }],
       duration: { value: -1, unit: 'unlimited', expiry: null, sustained: false } } }]);
 }
+// The ally makes an ordinary sheet Strike at the enemy, so an opening is used without any module window.
+export async function allyStrikeEnemy(ctx) {
+  guard(ctx, true);
+  const ally = actor(ctx, 'ally');
+  const enemy = actor(ctx, 'enemy');
+  const strike = ally.system.actions.find(a => a.type === 'strike' && a.ready !== false);
+  if (!strike) throw Error('Ally has no Strike');
+  const target = canvas.tokens.placeables.find(t => t.actor?.id === enemy.id);
+  target.setTarget(true, { releaseOthers: true });
+  // Not awaited: PF2e opens its roll dialog, which the runner's dialog driver clicks.
+  // Damage has no dialog the driver knows, so shift-click skips it as a player would.
+  void (ctx.damage ? strike.damage({ target, event: new MouseEvent('click', { shiftKey: true }) }) : strike.variants[0].roll({ target }));
+}
+// The newest ally attack or damage message, with the modifiers PF2e applied to it.
+export function allyRollResult(ctx) {
+  guard(ctx, true);
+  const ally = actor(ctx, 'ally');
+  const message = game.messages.contents.findLast(m => m.speaker?.actor === ally.id && m.flags.pf2e?.context?.type === ctx.type);
+  if (!message) return null;
+  return { id: message.id, modifiers: (message.flags.pf2e.modifiers ?? []).filter(m => m.enabled !== false).map(m => ({ label: m.label, value: m.modifier })),
+    formula: message.rolls[0]?.formula ?? '', dc: message.flags.pf2e.context.dc?.value ?? null, baseAc: actor(ctx, 'enemy').armorClass?.value ?? null };
+}
 export async function postFeature(ctx) {
   guard(ctx, true);
   const a = actor(ctx);
@@ -99,7 +121,10 @@ export async function featureState(ctx) {
     nativeTactics: actions.filter(i => i.system.traits.value.includes('tactic')).map(i => i.system.slug).sort(),
     drilledLimit: rules.drilledReactionLimit(a), assessmentLimit: rules.assessmentLimit(a),
     preparationLimit: preparationLimit(a), radius: bannerOrigin(a)?.radius,
-    opening: a.getFlag(SCOPE, 'opening'),
+    opening: (() => {
+      const effect = actor(ctx, 'enemy').items.find(i => i.getFlag(SCOPE, 'workflow')?.opening);
+      return effect ? { ...effect.getFlag(SCOPE, 'workflow').opening, holder: 'enemy', rules: effect.system.rules.map(r => r.key) } : undefined;
+    })(),
     actors: Object.fromEntries(['commander', 'ally', 'enemy'].map(role => {
       const target = actor(ctx, role);
       return [role, { hp: target.system.attributes.hp.value, temp: target.system.attributes.hp.temp,

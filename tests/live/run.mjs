@@ -69,9 +69,9 @@ async function login(context, url, account, isGM) {
   });
   page.setDefaultTimeout(20000);
   await page.goto(`${url}/join`);
-  await page.locator('select[name="userid"], input[name="username"]').first().waitFor();
+  await page.locator('select[name="userid" i], input[name="username"]').first().waitFor();
   assertQaWorld(await page.evaluate(() => globalThis.game?.world?.id), world);
-  const select = page.locator('select[name="userid"]');
+  const select = page.locator('select[name="userid" i]');
   if (await select.count()) {
     const options = await select.locator('option').evaluateAll(rows => rows.map(o => ({ label: o.textContent.trim(), id: o.value })));
     const found = options.find(o => o.label.toLowerCase() === account.username.trim().toLowerCase());

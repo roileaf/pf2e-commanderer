@@ -29,7 +29,9 @@ npm run test:shipping -- artifacts/live/<run-id>/report.json
 ```
 
 `COMMANDERER_LIVE_CASE=banner-toggle,player-plant-retrieve` selects exact case
-names (unknown names fail). `--headless` disables visible browsers;
+names (unknown names fail). `COMMANDERER_ALLOW_CATALOG_DRIFT=1` turns the
+installed-catalog check into a warning, for targeted runs on a newer PF2e that
+added Commander feats or tactics; full runs should keep the gate. `--headless` disables visible browsers;
 `COMMANDERER_BROWSER_CHANNEL=chrome` uses installed Chrome. Normal runs use
 visible Chromium for canvas rendering. Requires Node 22.13+ or Node 24.
 

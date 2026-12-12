@@ -23,8 +23,22 @@ export async function executeFeature(name, ctx, h) {
   const nativeItem = await rpc(gm, 'addNative', { slug, preserveGrants: slug === 'officers-medical-training' });
   const native = (await fs()).actors.commander.inventory.find(i => i.id === nativeItem);
   check('Native feature exists with exact slug', native?.slug === slug);
-  check('Installed Commander feat catalog matches coverage inventory', JSON.stringify((await fs()).nativeFeats) === JSON.stringify(featSlugs));
-  check('Installed tactic catalog matches coverage inventory', JSON.stringify((await fs()).nativeTactics) === JSON.stringify(tacticSlugs));
+  const catalog = await fs();
+  const drift = (installed, covered) => [...installed.filter(s => !covered.includes(s)).map(s => `+${s}`), ...covered.filter(s => !installed.includes(s)).map(s => `-${s}`)].join(', ');
+  // COMMANDERER_ALLOW_CATALOG_DRIFT=1 lets a targeted run proceed on a newer PF2e; full runs keep the gate.
+  const catalogCheck = process.env.COMMANDERER_ALLOW_CATALOG_DRIFT === '1'
+    ? (name, ok) => { if (!ok) console.warn(`WARN ${name}`); } : check;
+  catalogCheck(`Installed Commander feat catalog matches coverage inventory ${drift(catalog.nativeFeats, featSlugs)}`.trim(), JSON.stringify(catalog.nativeFeats) === JSON.stringify(featSlugs));
+  catalogCheck(`Installed tactic catalog matches coverage inventory ${drift(catalog.nativeTactics, tacticSlugs)}`.trim(), JSON.stringify(catalog.nativeTactics) === JSON.stringify(tacticSlugs));
+
+  // An ordinary ally Strike (or its damage) at the enemy, rolled through PF2e's own dialog.
+  async function allyRoll(type, damage = false) {
+    const previous = (await rpc(gm, 'allyRollResult', { type }))?.id;
+    await rpc(gm, 'allyStrikeEnemy', { damage });
+    let result = null;
+    await drive(async () => { result = await rpc(gm, 'allyRollResult', { type }); return result && result.id !== previous; });
+    return result;
+  }
 
   // Explicit, bounded dialog driver; prompt history is assertion evidence.
   const prompts = [];
@@ -61,9 +75,6 @@ export async function executeFeature(name, ctx, h) {
         // user would before continuing, without forcing clicks through a sheet.
         await d.evaluate(el => foundry.applications.instances.get(el.id)?.bringToFront());
         const text = await d.innerText();
-        if (slug === 'targeting-strike' && text.includes("Resolve this attack's damage now")) {
-          check('Native next-attack effect grants target-scoped precision damage', (await state()).actors.ally.effects.some(e => e.rules.some(r => r.damageCategory === 'precision' && r.predicate?.some(p => p.startsWith('target:signature:')))));
-        }
         prompts.push(text.replace(/\s+/g, ' ').slice(0, 300));
         const selects = d.locator('select');
         if (await selects.count()) {
@@ -219,10 +230,16 @@ export async function executeFeature(name, ctx, h) {
       if (slug === 'observational-analysis') check('Observation upgrade asks prior-target eligibility', prompts.some(p => p.includes('since the start of your last turn')));
       else {
         check('Damaging Strike records upgraded opening', (await fs()).opening?.damaged === true);
-        await target(['ally']); await rpc(player, 'startWorkflow', { workflow: 'opening' });
-        await finishFeat();
-        check('Next native attack consumes upgraded opening', !(await fs()).opening);
-        if (slug === 'fortunate-blow') check('Native fortune attack rolls twice and keeps higher', (await state()).messages.some(m => m.rolls.some(r => /2d20kh/.test(r.formula))));
+        const attack = await allyRoll('attack-roll');
+        if (slug === 'fortunate-blow') {
+          check('Next native attack rolls twice and keeps higher', /2d20kh/.test(attack.formula));
+          check('Next native attack consumes upgraded opening', !(await fs()).opening);
+        } else {
+          check('Attack keeps opening for its damage roll', !!(await fs()).opening?.attackerSignature);
+          const damage = await allyRoll('damage-roll', true);
+          check('Next native damage roll adds precision damage', /precision/.test(damage.formula) || damage.modifiers.some(m => /Set-Up Strike/.test(m.label)));
+          check('Damage roll consumes upgraded opening', !(await fs()).opening);
+        }
       }
     } else if (slug === 'officers-medical-training') {
       await eventually('Native medical training grants Medicine proficiency, Intelligence modifier and Battle Medicine', async () => {
@@ -267,7 +284,13 @@ export async function executeFeature(name, ctx, h) {
     if (['rapid-assessment', 'combat-assessment', 'guiding-shot', 'set-up-strike', 'unsteadying-strike', 'reactive-strike', 'deceptive-tactics', 'demand-surrender', 'mercenary-reversal', 'standard-bearers-sacrifice'].includes(slug)) check('Feature performs native PF2e roll', prompts.includes('Native roll'));
     if (['rapid-assessment', 'combat-assessment'].includes(slug)) check('Recall Knowledge produces native secret roll', (await state()).messages.some(m => m.blind && m.rolls.length));
     if (slug === 'combat-assessment') check('Assessment records target immunity', !!(await state()).actors.enemy.immunities['combat-assessment']);
-    if (['guiding-shot', 'set-up-strike'].includes(slug)) check('Hit records target-specific attack opening', after.opening?.slug === slug && after.opening?.targetUuid === `Scene.${f.scene}.Token.${f.tokens[2]}`);
+    if (['guiding-shot', 'set-up-strike'].includes(slug)) check('Hit places attack opening on the target', after.opening?.slug === slug && after.opening?.holder === 'enemy' && after.opening.rules[0] === 'EphemeralEffect');
+    if (['guiding-shot', 'set-up-strike'].includes(slug) && after.opening) {
+      const attack = await allyRoll('attack-roll');
+      if (slug === 'guiding-shot') check('Ally attack gains the Guiding Shot bonus', attack.modifiers.some(m => /Guiding Shot/.test(m.label) && m.value === after.opening.bonus));
+      else check('Target is off-guard against the ally attack', attack.dc === attack.baseAc - 2);
+      check('Ally attack consumes the opening', !(await fs()).opening);
+    }
     if (slug === 'unsteadying-strike') await agree('Hit applies native maneuver penalty rules', s => s.actors.enemy.effects.some(e => e.name.includes('Unsteadying Strike') && e.rules.length > 0));
     if (slug === 'reactive-strike') check('Reactive Strike bypasses MAP chooser', !prompts.some(p => p.includes('Multiple attack penalty')));
     if (['demand-surrender', 'mercenary-reversal'].includes(slug)) {

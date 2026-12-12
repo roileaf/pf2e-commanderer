@@ -178,6 +178,7 @@ export async function executeExtended(name, ctx) {
     await choice.getByRole('button', { name: 'Cancel', exact: true }).click();
     await agree('Cancelled Strike refunds Drilled Reaction', s => !s.actors.commander.drilled.length && !s.actors.ally.lastResponse);
     await chat(player, id, 'respond-drilled', index).click();
+    await choice.locator('select[name="choice"] option').first().waitFor({ state: 'attached' });
     const options = await choice.locator('option').evaluateAll(options => options.map(o => ({ value: o.value, label: o.textContent })));
     await choice.locator('select[name="choice"]').selectOption((options.find(o => /fist/i.test(o.label)) ?? options[0]).value);
     await choice.getByRole('button', { name: 'Continue', exact: true }).click();
