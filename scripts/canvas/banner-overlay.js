@@ -14,6 +14,14 @@ let overlay = null;
 let guidance = null;
 let renderQueued = false;
 let registered = false;
+// What the overlay last drew, as a string; a render with the same inputs keeps the existing
+// Graphics instead of destroying and rebuilding them.
+let lastSignature = null;
+// Tokens whose movement or visibility changes what the overlay draws.
+let relevantTokenIds = new Set();
+let lastZoom = null;
+let lastChildCount = 0;
+const MARKER_REFRESH_FLAGS = ["refreshPosition", "refreshSize", "refreshVisibility", "redraw", "refreshState"];
 
 function canvasStage() {
   return globalThis.canvas?.stage
@@ -217,6 +225,7 @@ function ensureOverlay() {
   if (!stage?.addChild || !Container) return null;
   if (overlay?.parent !== stage) {
     overlay?.destroy?.({ children: true });
+    lastSignature = null;
     overlay = new Container();
     overlay.name = `${MODULE_ID}-banner-overlay`;
     overlay.eventMode = "none";
@@ -227,38 +236,94 @@ function ensureOverlay() {
   return overlay;
 }
 
+const round = (value) => Math.round(Number(value) * 100) / 100;
+
+function boundsKey(token) {
+  const bounds = token?.mechanicalBounds ?? token?.bounds ?? {};
+  return [round(bounds.x), round(bounds.y), round(bounds.width), round(bounds.height)];
+}
+
+/** Everything the overlay would draw this frame, computed once and used for both the signature and the drawing. */
+function overlayPlan() {
+  const zoom = canvasZoom();
+  const placements = Object.values(sceneBannerPlacements());
+  const tokenIds = new Set();
+  if (guidance?.commanderTokenId) tokenIds.add(guidance.commanderTokenId);
+  if (guidance?.movingTokenId) tokenIds.add(guidance.movingTokenId);
+
+  const tokens = bannerTokens(placements).map((token) => {
+    tokenIds.add(token.id);
+    const aura = auraFor(token);
+    return {
+      token,
+      aura,
+      gathering: guidance?.commanderTokenId === token.id || guidance?.commanderActorId === token.actor?.id,
+      key: [token.id, round(token.center?.x), round(token.center?.y), round(auraRadiusPixels(token, aura)), ...boundsKey(token)],
+    };
+  });
+
+  const planted = placements.map((placement) => {
+    const active = placementActive(placement);
+    const carrier = bannerCarrierToken(placement);
+    if (carrier?.id) tokenIds.add(carrier.id);
+    const hidden = placement.removalMode === "carried" && (!carrier || carrier.isVisible === false);
+    const marker = !hidden && (!placement.objectTokenId || placement.removalMode === "carried");
+    const point = marker ? bannerDisplayPoint(placement) : null;
+    return {
+      placement,
+      active,
+      gathering: guidance?.commanderActorId === placement.actorId,
+      point,
+      hidden,
+      marker,
+    };
+  });
+
+  const movingToken = guidance?.movingTokenId
+    ? (globalThis.canvas?.tokens?.placeables ?? []).find((token) => token.id === guidance.movingTokenId && token.isVisible !== false)
+    : null;
+
+  const signature = JSON.stringify([
+    round(zoom),
+    tokens.map((entry) => [...entry.key, entry.gathering]),
+    planted.map((entry) => [entry.placement, entry.active, entry.gathering, entry.hidden, entry.marker, entry.point]),
+    movingToken ? [movingToken.id, round(movingToken.center?.x), round(movingToken.center?.y), ...boundsKey(movingToken)] : null,
+  ]);
+  return { zoom, placements, tokens, planted, movingToken, tokenIds, signature };
+}
+
 export function renderBannerOverlay() {
   renderQueued = false;
   if (!globalThis.canvas?.ready) return;
   const container = ensureOverlay();
   if (!container) return;
+
+  const plan = overlayPlan();
+  relevantTokenIds = plan.tokenIds;
+  lastZoom = plan.zoom;
+
+  // Cheap, and covers tokens of a planted commander added since the last render.
+  syncNativeAuraVisibility(plan.placements);
+
+  // Same inputs as the last draw (an unrelated actor or item update, a pan): keep what is there.
+  if (plan.signature === lastSignature && container.children?.length === lastChildCount) return;
+
   for (const child of container.removeChildren()) child.destroy?.({ children: true });
 
-  const placements = Object.values(sceneBannerPlacements());
-  syncNativeAuraVisibility(placements);
-  for (const token of bannerTokens(placements)) {
-    const aura = auraFor(token);
-    const gathering = guidance?.commanderTokenId === token.id || guidance?.commanderActorId === token.actor?.id;
+  for (const { token, aura, gathering } of plan.tokens) {
     addBoundary(container, token, aura, gathering);
     addBannerPin(container, token);
   }
 
-  for (const placement of placements) {
-    const active = placementActive(placement);
-    const gathering = guidance?.commanderActorId === placement.actorId;
+  for (const { placement, active, gathering, point, marker } of plan.planted) {
     if (active) addBoundaryAt(container, placement, rangeRadiusPixels(placement.radius ?? 40), gathering);
-    const carrier = bannerCarrierToken(placement);
-    if (placement.removalMode === "carried" && (!carrier || carrier.isVisible === false)) continue;
-    if (!placement.objectTokenId || placement.removalMode === "carried") {
-      addPlantedBanner(container, { ...placement, ...bannerDisplayPoint(placement) }, active);
-    }
+    if (marker) addPlantedBanner(container, { ...placement, ...point }, active);
   }
 
-  if (guidance?.movingTokenId) {
-    const movingToken = (globalThis.canvas?.tokens?.placeables ?? [])
-      .find((token) => token.id === guidance.movingTokenId && token.isVisible !== false);
-    if (movingToken) addMovementCue(container, movingToken);
-  }
+  if (plan.movingToken) addMovementCue(container, plan.movingToken);
+
+  lastSignature = plan.signature;
+  lastChildCount = container.children?.length ?? 0;
 }
 
 export function scheduleBannerOverlayRender() {
@@ -273,16 +338,25 @@ function overlayHasContent() {
   return (overlay?.children?.length ?? 0) > 0;
 }
 
-function sceneHasPlacements() {
-  return Object.keys(sceneBannerPlacements()).length > 0;
+function refreshAffectsOverlay(flags) {
+  if (!flags || typeof flags !== "object") return true;
+  return MARKER_REFRESH_FLAGS.some((flag) => flags[flag]);
 }
 
-function onTokenRefresh(token) {
-  if (guidance || overlayHasContent() || auraFor(token) || sceneHasPlacements()) scheduleBannerOverlayRender();
+// Any token refresh (each animation frame of every moving token) used to rebuild the whole overlay
+// while a banner existed. Only the tokens it draws from matter, plus a token that just gained a
+// banner aura.
+function onTokenRefresh(token, flags) {
+  if (!refreshAffectsOverlay(flags)) return;
+  if (relevantTokenIds.has(token?.id) || auraFor(token)) scheduleBannerOverlayRender();
 }
 
+// Overlay graphics live in world coordinates: panning moves them with the stage. Only a zoom
+// change alters them (pin and marker sizes are 1/zoom).
 function onCanvasPan() {
-  if (guidance || overlayHasContent()) scheduleBannerOverlayRender();
+  if (!overlayHasContent() && !guidance) return;
+  if (canvasZoom() === lastZoom) return;
+  scheduleBannerOverlayRender();
 }
 
 export function showGatherGuidance(commanderToken, commanderActor = commanderToken?.actor, movingToken = null) {
@@ -307,6 +381,10 @@ function destroyOverlay() {
   overlay?.parent?.removeChild?.(overlay);
   overlay?.destroy?.({ children: true });
   overlay = null;
+  lastSignature = null;
+  lastChildCount = 0;
+  relevantTokenIds = new Set();
+  lastZoom = null;
   for (const token of globalThis.canvas?.tokens?.placeables ?? []) setNativeAuraVisible(token, true);
 }
 

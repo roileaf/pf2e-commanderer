@@ -7,18 +7,22 @@ import { expireOpenings } from "./openings.js";
 let pending = false;
 let running = false;
 let rerun = false;
+// Writes made by the sync carry this option so their own hooks don't schedule another full pass.
+const SELF_WRITE = "commandererPassiveSync";
+const OWN = Object.freeze({ [SELF_WRITE]: true });
+const ownWrite = (options) => options?.[SELF_WRITE] === true;
 function isGM() { return game.user.isGM && (!game.users.activeGM || game.users.activeGM.id === game.user.id); }
 function allActors() { return [...new Map([...game.actors, ...(canvas.tokens?.placeables ?? []).map((t) => t.actor)].filter(Boolean).map((a) => [a.uuid, a])).values()]; }
 
 async function maintain(actor, kind, rules, origin = actor, item = { name: "Commander training", img: "icons/svg/book.svg" }) {
   const existing = [...actor.items].find((i) => i.getFlag?.(FLAG_SCOPE, "passive")?.kind === kind);
-  if (!rules.length) { if (existing) await existing.delete(); return; }
+  if (!rules.length) { if (existing) await existing.delete(OWN); return; }
   if (existing && JSON.stringify(existing._source.system.rules) === JSON.stringify(rules)) return;
-  if (existing) { await existing.update({ "system.rules": rules }); return; }
+  if (existing) { await existing.update({ "system.rules": rules }, OWN); return; }
   const source = effectSource(origin, item, { rules });
   source.system.duration = { value: -1, unit: "unlimited", expiry: null, sustained: false };
   source.flags[FLAG_SCOPE].passive = { kind, originUuid: origin.uuid };
-  await actor.createEmbeddedDocuments("Item", [source]);
+  await actor.createEmbeddedDocuments("Item", [source], OWN);
 }
 
 export async function syncPassiveFeats() {
@@ -51,7 +55,7 @@ export async function syncPassiveFeats() {
       const squad = actor.getFlag(FLAG_SCOPE, "squad") ?? [];
       if (!squad.some((m) => m.actorUuid === companion.uuid)) {
         const token = fromUuidSync(link.tokenUuid);
-        if (token) await actor.setFlag(FLAG_SCOPE, "squad", [...squad, { actorUuid: companion.uuid, tokenUuid: token.uuid, name: token.name, img: companion.img }]);
+        if (token) await actor.update({ [`flags.${FLAG_SCOPE}.squad`]: [...squad, { actorUuid: companion.uuid, tokenUuid: token.uuid, name: token.name, img: companion.img }] }, OWN);
       }
     }
     let foundPositionalWorkflow = false;
@@ -64,13 +68,13 @@ export async function syncPassiveFeats() {
         if (flags.adjacentTo || flags.corpseCover) foundPositionalWorkflow = true;
         if (flags.adjacentTo) {
           const origin = fromUuidSync(flags.adjacentTo);
-          if (!origin || !adjacent(actor, origin)) await item.delete();
+          if (!origin || !adjacent(actor, origin)) await item.delete(OWN);
         }
-        if (flags.mercenary && (!game.combat?.started || game.combat.id !== flags.combatId)) await item.delete();
+        if (flags.mercenary && (!game.combat?.started || game.combat.id !== flags.combatId)) await item.delete(OWN);
         if (flags.corpseCover) {
           const corpse = fromUuidSync(flags.corpseCover);
           if (!corpse?.actor || (Number(corpse.actor.system.attributes.hp.value) > 0 && !corpse.actor.hasCondition("unconscious") && !corpse.actor.statuses?.has("dead"))) {
-            await item.delete();
+            await item.delete(OWN);
           } else {
             const token = activeTokenFor(actor);
             const inside = token && corpse.object && token.distanceTo(corpse.object) <= Number(canvas.scene.grid.distance ?? 5);
@@ -114,9 +118,57 @@ function onDocumentsChanged() {
   schedule();
 }
 
+function flatKeys(changes, prefix = "", out = []) {
+  for (const [key, value] of Object.entries(changes ?? {})) {
+    const path = prefix ? `${prefix}.${key}` : key;
+    if (value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length) flatKeys(value, path, out);
+    else out.push(path);
+  }
+  return out;
+}
+const BOOKKEEPING = new Set(["_id", "_stats"]);
+
+/**
+ * Whether an item change can alter what the sync computes. Conditions and effects that aren't
+ * Commanderer's only matter to the corpse-cover check (unconscious, dead), so with no positional
+ * workflow on the scene they are ignored: combat applies and removes those constantly.
+ */
+export function itemChangeMatters(item, options) {
+  if (ownWrite(options)) return false;
+  if (item?.flags?.[FLAG_SCOPE] || item?.getFlag?.(FLAG_SCOPE, "workflow") || item?.getFlag?.(FLAG_SCOPE, "passive")) return true;
+  if (item?.type === "condition" || item?.type === "effect") {
+    if (item.system?.rules?.some?.((rule) => rule?.option === "commanders-banner")) return true;
+    return positionalWorkflow !== false;
+  }
+  return true;
+}
+
+/**
+ * Whether an actor update can alter the sync. Feats and armor arrive as item changes; of the actor
+ * itself only flags (companion link, squad, roll options) and identity matter, plus HP for
+ * corpse cover when a positional workflow exists. Damage alone used to rescan every actor.
+ */
+export function actorChangeMatters(changes, options) {
+  if (ownWrite(options)) return false;
+  const keys = flatKeys(changes).filter((key) => !BOOKKEEPING.has(key.split(".")[0]));
+  if (!keys.length) return false;
+  if (keys.some((key) => !key.startsWith("system."))) return true;
+  return positionalWorkflow !== false;
+}
+
+/** Scene updates matter only for planted banners (flags) and grid distance. */
+export function sceneChangeMatters(changes) {
+  return flatKeys(changes).some((key) => key.startsWith("flags.") || key.startsWith("grid."));
+}
+
 export function registerPassiveFeats() {
-  for (const hook of ["canvasReady", "createItem", "updateItem", "deleteItem", "deleteToken"]) Hooks.on(hook, onDocumentsChanged);
-  for (const hook of ["updateActor", "updateScene", "deleteCombat"]) Hooks.on(hook, schedule);
+  for (const hook of ["canvasReady", "deleteToken"]) Hooks.on(hook, onDocumentsChanged);
+  Hooks.on("createItem", (item, options) => { if (itemChangeMatters(item, options)) onDocumentsChanged(); });
+  Hooks.on("updateItem", (item, _changes, options) => { if (itemChangeMatters(item, options)) onDocumentsChanged(); });
+  Hooks.on("deleteItem", (item, options) => { if (itemChangeMatters(item, options)) onDocumentsChanged(); });
+  Hooks.on("updateActor", (_actor, changes, options) => { if (actorChangeMatters(changes, options)) schedule(); });
+  Hooks.on("updateScene", (_scene, changes) => { if (sceneChangeMatters(changes)) schedule(); });
+  Hooks.on("deleteCombat", schedule);
   Hooks.on("createToken", invalidatePositionalWorkflow);
   Hooks.on("updateToken", onTokenUpdate);
   Hooks.on("updateCombat", async (combat, changes) => {
