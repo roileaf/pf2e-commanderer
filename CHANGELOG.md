@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.3.6
+
+- **Banners no longer redraw every frame.** The banner overlay redraws only when a banner carrier or a token it guides moves, keeps its drawings instead of making new ones each time, and only rescales when you pan.
+- **Passive feats sync without scanning the world.** Damage, ordinary conditions, Commanderer's own updates and unrelated scene edits no longer make the GM's client re-check every actor.
+
 ## 1.3.5
 
 - Plant Banner's temporary HP now reaches only allies inside its 30-foot burst, measured on the grid the PF2e way (diagonals alternate 5 and 10 feet). Before, allies diagonally out to about 40 feet, or one square past 30 feet in a straight line, could still get it. The planted banner's other benefits keep their 40-foot range.
