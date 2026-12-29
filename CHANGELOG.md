@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.3.7
+
 - A banner left planted on another scene is no longer stuck. The Commander panel now says the banner is on another scene, shows the GM which one, and lets the GM press **Force retrieve** (or **Replace banner** if it was destroyed) from any scene.
 
 ## 1.3.6
