@@ -95,7 +95,7 @@ export function bannerObjectSource(commander, stats) {
 export async function createBannerObject(commander, scene, placement) {
   for (const otherScene of globalThis.game.scenes ?? []) {
     const existing = otherScene.getFlag(FLAG_SCOPE, "plantedBanners")?.[commander.id];
-    if (existing?.actorUuid === commander.uuid) throw new Error("Retrieve this commander's banner from its existing scene first.");
+    if (existing?.actorUuid === commander.uuid) throw new Error("This commander's banner is still planted on another scene. Retrieve it there, or have the GM open this Commander panel and press Force retrieve.");
   }
   const configuration = commander.getFlag?.(FLAG_SCOPE, "bannerConfiguration") ?? {};
   const stats = bannerObjectStats(commander, configuration);

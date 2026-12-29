@@ -185,7 +185,7 @@ test("new banner creation uses native actor/token documents and cleans up on tok
 
 test("one commander cannot duplicate its planted banner onto a second scene", async (t) => {
   t.mock.property(globalThis, "game", { scenes: [{ getFlag: () => ({ commander: { actorUuid: commander.uuid } }) }] });
-  await assert.rejects(createBannerObject(commander, {}, { x: 0, y: 0 }), /existing scene/);
+  await assert.rejects(createBannerObject(commander, {}, { x: 0, y: 0 }), /another scene/);
 });
 
 test("enemy theft frightens before aura recipients disappear; pulling down does not", async (t) => {

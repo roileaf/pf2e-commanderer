@@ -49,6 +49,14 @@ export function plantedBanner(actor, scene = globalThis.canvas?.scene) {
   return placement?.actorUuid === actor.uuid ? placement : null;
 }
 
+// A banner left behind on another scene still blocks planting, wherever the commander is now.
+export function bannerSceneElsewhere(actor, scene = globalThis.canvas?.scene) {
+  for (const other of globalThis.game?.scenes ?? []) {
+    if (other.id !== scene?.id && plantedBanner(actor, other)) return other;
+  }
+  return null;
+}
+
 export function bannerOrigin(actor) {
   const placement = plantedBanner(actor);
   if (placement) return placement.removed === true || placement.broken === true ? null : { ...placement, radius: bannerRadius(actor, { planted: true }), planted: true };

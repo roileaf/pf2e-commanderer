@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A banner left planted on another scene is no longer stuck. The Commander panel now says the banner is on another scene, shows the GM which one, and lets the GM press **Force retrieve** (or **Replace banner** if it was destroyed) from any scene.
+
 ## 1.3.6
 
 - **Banners no longer redraw every frame.** The banner overlay redraws only when a banner carrier or a token it guides moves, keeps its drawings instead of making new ones each time, and only rescales when you pan.

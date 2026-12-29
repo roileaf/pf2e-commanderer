@@ -13,8 +13,9 @@
       <div class="commanderer-banner {{#if bannerRemoved}}removed{{else}}{{#if bannerActive}}active{{else}}inactive{{/if}}{{/if}}">
         <span class="commanderer-status-dot"></span>
         <div>
-          <small>{{#if bannerDestroyed}}Destroyed banner{{else}}{{#if bannerRemoved}}{{#if bannerTaken}}Taken banner{{else}}Pulled-down banner{{/if}}{{else}}{{#if bannerPlanted}}Planted banner{{else}}Carried banner{{/if}}{{/if}}{{/if}}</small>
+          <small>{{#if bannerElsewhere}}Banner on another scene{{else}}{{#if bannerDestroyed}}Destroyed banner{{else}}{{#if bannerRemoved}}{{#if bannerTaken}}Taken banner{{else}}Pulled-down banner{{/if}}{{else}}{{#if bannerPlanted}}Planted banner{{else}}Carried banner{{/if}}{{/if}}{{/if}}{{/if}}</small>
           <strong>
+            {{#if bannerElsewhere}}{{#if bannerElsewhereName}}{{#if bannerElsewhereDestroyed}}Destroyed on{{else}}Left on{{/if}} {{bannerElsewhereName}}{{else}}Ask the GM to {{#if bannerElsewhereDestroyed}}replace{{else}}retrieve{{/if}} it{{/if}}{{else}}
             {{#if bannerDestroyed}}Destroyed · Replace banner{{else}}{{#if bannerBroken}}Broken · Benefits inactive{{else}}
             {{#if bannerRemoved}}
               {{#if bannerTaken}}Taken by {{bannerCarrierName}} · {{/if}}Benefits inactive
@@ -25,7 +26,7 @@
                 {{#if bannerActive}}Displayed · Aura active{{else}}Stowed · Aura inactive{{/if}}
               {{/if}}
             {{/if}}
-            {{/if}}{{/if}}
+            {{/if}}{{/if}}{{/if}}
           </strong>
         </div>
       </div>
@@ -33,6 +34,7 @@
         {{#if bannerObjectAvailable}}<button type="button" class="commanderer-button" data-action="openBannerSheet"><i class="fa-solid fa-shield-halved"></i> Banner actor</button>
         {{#if isGM}}<button type="button" class="commanderer-button" data-action="repairBanner" data-tooltip="Apply HP restored after resolving Repair">Repair</button>{{/if}}{{/if}}
         {{#if bannerDestroyed}}{{#if isGM}}<button type="button" class="commanderer-button" data-action="replaceBanner">Replace banner</button>{{/if}}{{/if}}
+        {{#if bannerElsewhere}}{{#if isGM}}{{#if bannerElsewhereDestroyed}}<button type="button" class="commanderer-button" data-action="replaceBanner">Replace banner</button>{{else}}<button type="button" class="commanderer-button" data-action="forceRetrieveBanner" data-tooltip="Return the banner to the commander from the other scene">Force retrieve</button>{{/if}}{{/if}}{{/if}}
         {{#if bannerPlanted}}
           {{#unless bannerDestroyed}}
           {{#if isGM}}<button type="button" class="commanderer-button" data-action="forceRetrieveBanner" data-tooltip="Bypass reach and recovery checks; clean up a stale placement">Force retrieve</button>{{/if}}

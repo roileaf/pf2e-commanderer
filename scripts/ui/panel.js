@@ -27,6 +27,7 @@ import { hasPlantBanner, hasClaimTheField, claimTheFieldRange } from "../domain/
 import {
   bannerCarrierToken,
   bannerOrigin,
+  bannerSceneElsewhere,
   canRetrieveBanner,
   plantedBanner,
   requestPlantBanner,
@@ -41,6 +42,12 @@ import { bannerObjectActor, promptBannerRepair, replaceDestroyedBanner } from ".
 const TEMPLATE = `modules/${MODULE_ID}/templates/panel.hbs`;
 const LIVE_REFRESH_DELAY = 50;
 let liveUpdatesRegistered = false;
+
+// The scene holding this commander's banner: the viewed one first, then any other.
+function bannerScene(actor) {
+  const scene = globalThis.canvas?.scene;
+  return plantedBanner(actor, scene) ? scene : bannerSceneElsewhere(actor, scene) ?? scene;
+}
 
 export class CommanderPanel extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
@@ -90,6 +97,7 @@ export class CommanderPanel extends foundry.applications.api.ApplicationV2 {
 
   async _prepareContext() {
     const placement = plantedBanner(this.actor);
+    const elsewhere = placement ? null : bannerSceneElsewhere(this.actor);
     const bannerCarrier = bannerCarrierToken(placement);
     const prepared = preparedTacticIds(this.actor);
     const dailiesManaged = Boolean(getDailiesApi());
@@ -119,6 +127,10 @@ export class CommanderPanel extends foundry.applications.api.ApplicationV2 {
     return {
       actorName: this.actor.name,
       isGM: globalThis.game?.user?.isGM === true,
+      bannerElsewhere: Boolean(elsewhere),
+      // Scene names can be spoilers, so only the GM sees this one.
+      bannerElsewhereName: globalThis.game?.user?.isGM === true ? elsewhere?.name : null,
+      bannerElsewhereDestroyed: elsewhere ? plantedBanner(this.actor, elsewhere).removalMode === "destroyed" : false,
       bannerDestroyed: placement?.removalMode === "destroyed",
       bannerBroken: placement?.broken === true,
       bannerObjectAvailable: Boolean(bannerObjectActor(placement, this.actor)),
@@ -272,7 +284,7 @@ export class CommanderPanel extends foundry.applications.api.ApplicationV2 {
   }
 
   static async replaceBanner() {
-    try { await replaceDestroyedBanner(this.actor); this.requestRefresh(); }
+    try { await replaceDestroyedBanner(this.actor, bannerScene(this.actor)); this.requestRefresh(); }
     catch (error) { notify("error", error.message); }
   }
 
@@ -283,7 +295,7 @@ export class CommanderPanel extends foundry.applications.api.ApplicationV2 {
 
   static async forceRetrieveBanner() {
     try {
-      await requestRetrieveBanner(this.actor, globalThis.canvas?.scene, { force: true });
+      await requestRetrieveBanner(this.actor, bannerScene(this.actor), { force: true });
       this.requestRefresh();
     } catch (error) { notify("error", error.message); }
   }
@@ -402,8 +414,7 @@ function refreshAllPanels() {
   for (const panel of openCommanderPanels()) panel.requestRefresh();
 }
 
-function scenePlacementChanged(scene, changes) {
-  if (scene?.id !== globalThis.canvas?.scene?.id) return false;
+function scenePlacementChanged(changes) {
   const flattened = foundry.utils?.flattenObject?.(changes ?? {}) ?? changes ?? {};
   return Object.keys(flattened).some((key) => key.includes(`flags.${MODULE_ID}`) && key.includes("plantedBanners"));
 }
@@ -424,8 +435,8 @@ export function registerCommanderPanelLiveUpdates() {
     }
   });
   Hooks.on("updateUser", refreshAllPanels);
-  Hooks.on("updateScene", (scene, changes) => {
-    if (scenePlacementChanged(scene, changes)) refreshAllPanels();
+  Hooks.on("updateScene", (_scene, changes) => {
+    if (scenePlacementChanged(changes)) refreshAllPanels();
   });
   Hooks.on(`${MODULE_ID}.bannerPlacementChanged`, refreshAllPanels);
 }
