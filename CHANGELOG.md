@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed "Cannot add property parent, object is not extensible" errors on the GM's client. Since 1.3.6 they stopped a banner attached to a companion, and other passive feat effects, from being applied, updated or removed.
+
 ## 1.3.7
 
 - A banner left planted on another scene is no longer stuck. The Commander panel now says the banner is on another scene, shows the GM which one, and lets the GM press **Force retrieve** (or **Replace banner** if it was destroyed) from any scene.

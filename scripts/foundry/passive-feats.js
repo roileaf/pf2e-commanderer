@@ -9,20 +9,21 @@ let running = false;
 let rerun = false;
 // Writes made by the sync carry this option so their own hooks don't schedule another full pass.
 const SELF_WRITE = "commandererPassiveSync";
-const OWN = Object.freeze({ [SELF_WRITE]: true });
+// Foundry assigns parent, pack and ids onto the options it receives, so every write needs its own object.
+const ownOptions = () => ({ [SELF_WRITE]: true });
 const ownWrite = (options) => options?.[SELF_WRITE] === true;
 function isGM() { return game.user.isGM && (!game.users.activeGM || game.users.activeGM.id === game.user.id); }
 function allActors() { return [...new Map([...game.actors, ...(canvas.tokens?.placeables ?? []).map((t) => t.actor)].filter(Boolean).map((a) => [a.uuid, a])).values()]; }
 
 async function maintain(actor, kind, rules, origin = actor, item = { name: "Commander training", img: "icons/svg/book.svg" }) {
   const existing = [...actor.items].find((i) => i.getFlag?.(FLAG_SCOPE, "passive")?.kind === kind);
-  if (!rules.length) { if (existing) await existing.delete(OWN); return; }
+  if (!rules.length) { if (existing) await existing.delete(ownOptions()); return; }
   if (existing && JSON.stringify(existing._source.system.rules) === JSON.stringify(rules)) return;
-  if (existing) { await existing.update({ "system.rules": rules }, OWN); return; }
+  if (existing) { await existing.update({ "system.rules": rules }, ownOptions()); return; }
   const source = effectSource(origin, item, { rules });
   source.system.duration = { value: -1, unit: "unlimited", expiry: null, sustained: false };
   source.flags[FLAG_SCOPE].passive = { kind, originUuid: origin.uuid };
-  await actor.createEmbeddedDocuments("Item", [source], OWN);
+  await actor.createEmbeddedDocuments("Item", [source], ownOptions());
 }
 
 export async function syncPassiveFeats() {
@@ -55,7 +56,7 @@ export async function syncPassiveFeats() {
       const squad = actor.getFlag(FLAG_SCOPE, "squad") ?? [];
       if (!squad.some((m) => m.actorUuid === companion.uuid)) {
         const token = fromUuidSync(link.tokenUuid);
-        if (token) await actor.update({ [`flags.${FLAG_SCOPE}.squad`]: [...squad, { actorUuid: companion.uuid, tokenUuid: token.uuid, name: token.name, img: companion.img }] }, OWN);
+        if (token) await actor.update({ [`flags.${FLAG_SCOPE}.squad`]: [...squad, { actorUuid: companion.uuid, tokenUuid: token.uuid, name: token.name, img: companion.img }] }, ownOptions());
       }
     }
     let foundPositionalWorkflow = false;
@@ -68,13 +69,13 @@ export async function syncPassiveFeats() {
         if (flags.adjacentTo || flags.corpseCover) foundPositionalWorkflow = true;
         if (flags.adjacentTo) {
           const origin = fromUuidSync(flags.adjacentTo);
-          if (!origin || !adjacent(actor, origin)) await item.delete(OWN);
+          if (!origin || !adjacent(actor, origin)) await item.delete(ownOptions());
         }
-        if (flags.mercenary && (!game.combat?.started || game.combat.id !== flags.combatId)) await item.delete(OWN);
+        if (flags.mercenary && (!game.combat?.started || game.combat.id !== flags.combatId)) await item.delete(ownOptions());
         if (flags.corpseCover) {
           const corpse = fromUuidSync(flags.corpseCover);
           if (!corpse?.actor || (Number(corpse.actor.system.attributes.hp.value) > 0 && !corpse.actor.hasCondition("unconscious") && !corpse.actor.statuses?.has("dead"))) {
-            await item.delete(OWN);
+            await item.delete(ownOptions());
           } else {
             const token = activeTokenFor(actor);
             const inside = token && corpse.object && token.distanceTo(corpse.object) <= Number(canvas.scene.grid.distance ?? 5);
